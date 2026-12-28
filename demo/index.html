@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Quality Checker</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --text: #1a1d26;
+    --muted: #5b6172;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --border: #e2e4ee;
+    --pass: #15803d;
+    --fail: #b91c1c;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; }
+  header { text-align: center; margin-bottom: 28px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .tagline { color: var(--muted); margin: 0 auto; max-width: 620px; }
+  .badge {
+    display: inline-block; margin-top: 14px; padding: 4px 12px;
+    border: 1px solid var(--border); border-radius: 999px;
+    background: var(--card); color: var(--muted); font-size: 0.85rem;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(16, 18, 40, 0.05);
+  }
+  label { font-weight: 600; display: block; margin-bottom: 8px; }
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical;
+    padding: 12px 14px; font: inherit; color: inherit;
+    border: 1px solid var(--border); border-radius: 10px; background: #fcfcfe;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    border-radius: 10px; padding: 10px 18px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text);
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  button.primary:hover { background: var(--accent-hover); color: #ffffff; }
+  .score-line { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .score { font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; }
+  .grade {
+    font-size: 1.1rem; font-weight: 700; padding: 2px 12px;
+    border-radius: 999px; background: var(--bg); border: 1px solid var(--border);
+  }
+  .stats { color: var(--muted); }
+  .bar { height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin: 14px 0 4px; }
+  .bar-fill { height: 100%; background: var(--accent); width: 0; transition: width 0.35s ease; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  ul.checks { list-style: none; margin: 0; padding: 0; }
+  ul.checks li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.checks li:last-child { border-bottom: none; }
+  .mark { font-weight: 800; margin-right: 8px; }
+  .pass .mark { color: var(--pass); }
+  .fail .mark { color: var(--fail); }
+  .detail { color: var(--muted); font-size: 0.92rem; margin-left: 28px; }
+  ul.suggestions { margin: 0; padding-left: 20px; }
+  ul.suggestions li { margin-bottom: 6px; }
+  pre {
+    white-space: pre-wrap; word-wrap: break-word;
+    background: #fcfcfe; border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; font: inherit; font-size: 0.95rem; margin: 0;
+  }
+  .hidden { display: none; }
+  .error { color: var(--fail); font-weight: 600; margin-top: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 0.9rem; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Prompt Quality Checker</h1>
+    <p class="tagline">Paste a prompt you plan to send to an AI assistant and get a score, a checklist, concrete suggestions, and a structured improved version.</p>
+    <span class="badge">Rule-based &middot; not AI-powered &middot; runs entirely in your browser &middot; no data leaves this page</span>
+  </header>
+
+  <section class="card">
+    <label for="prompt">Your prompt</label>
+    <textarea id="prompt">Write something good about dogs.</textarea>
+    <div class="row">
+      <button class="primary" id="analyze" type="button">Analyze</button>
+      <button id="load-strong" type="button">Load strong example</button>
+      <button id="load-weak" type="button">Load weak example</button>
+    </div>
+    <p class="error hidden" id="error"></p>
+  </section>
+
+  <section class="card hidden" id="results">
+    <div class="score-line">
+      <span class="score" id="score">0/100</span>
+      <span class="grade" id="grade">Grade F</span>
+      <span class="stats" id="stats"></span>
+    </div>
+    <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+  </section>
+
+  <section class="card hidden" id="checks-card">
+    <h2>Checklist</h2>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section class="card hidden" id="suggestions-card">
+    <h2>Suggestions</h2>
+    <ul class="suggestions" id="suggestions"></ul>
+  </section>
+
+  <section class="card hidden" id="improved-card">
+    <h2>Improved prompt</h2>
+    <pre id="improved"></pre>
+    <div class="row">
+      <button id="copy" type="button">Copy improved prompt</button>
+      <button id="download" type="button">Download report (.md)</button>
+    </div>
+    <p class="stats" id="copy-status"></p>
+  </section>
+
+  <footer>
+    <p>Transparent rules only: action verb, context, audience, format, constraints, examples, specificity, and vague words. No model is called and nothing is uploaded.</p>
+    <!-- GITHUB_REPO_URL: replace the placeholder link below with the real repository URL -->
+    <p>Source code: <a href="https://github.com/isabellahapman/prompt-quality-checker">GitHub repository</a></p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+// Same transparent rules as src/analyzer.js in the GitHub repository.
+// Rule-based only: no AI model is called, and no data leaves the browser.
+
+var ACTION_VERBS = ["write","create","explain","summarize","summarise","analyze","analyse","draft","generate","translate","list","compare","design","plan","review","rewrite","describe","identify","calculate","convert","extract","classify","recommend","outline","brainstorm","edit","proofread","debug","refactor","teach","evaluate","rank","check","find","give","show","tell","make","build","prepare","suggest"];
+var VAGUE_WORDS = ["something","stuff","thing","things","good","nice","interesting","somehow","whatever","anything","some","various","etc","great","amazing","awesome","cool"];
+var WEAK = "Write something good about dogs.";
+var STRONG = "Write a 300-word friendly blog post for beginner dog owners explaining how to teach a puppy 3 basic commands in 2 weeks. Use headings and a bullet list, keep a warm tone, avoid jargon, and include one example training session, such as a 10-minute morning practice.";
+var lastResult = null;
+var lastInput = "";
+
+function gradeFor(score) {
+  if (score >= 90) return "A";
+  if (score >= 75) return "B";
+  if (score >= 60) return "C";
+  if (score >= 40) return "D";
+  return "F";
+}
+
+function buildImprovedPrompt(original, passed) {
+  var context = passed.context ? "Use the context already provided in the task below."
+    : "[Add background: what is this for, and what should the assistant know before starting?]";
+  var audience = passed.audience ? "Keep the target audience already specified in the task below."
+    : "[Who will read or use the result? For example: beginners, students, customers, or engineers.]";
+  var constraints = passed.constraints ? "Keep the length, tone, and style constraints already specified in the task below."
+    : "[Add constraints: desired length, tone, style, and anything to include or avoid.]";
+  var format = passed.format ? "Keep the output format already specified in the task below."
+    : "[Describe the output format: for example, headings with bullet points, a table, numbered steps, or JSON.]";
+  var examples = passed.examples ? "Keep the example already provided in the task below."
+    : "[Optional: add one short example of the kind of result you want.]";
+  return [
+    "Role: You are a helpful assistant. Follow the instructions below carefully and ask a clarifying question if key information is missing.",
+    "",
+    "Context: " + context,
+    "",
+    "Audience: " + audience,
+    "",
+    "Task:",
+    original,
+    "",
+    "Constraints: " + constraints,
+    "",
+    "Output format: " + format,
+    "",
+    "Example: " + examples
+  ].join("\n");
+}
+
+function analyzePrompt(text) {
+  var trimmed = text.trim();
+  var lower = trimmed.toLowerCase();
+  var words = trimmed ? trimmed.split(/\s+/).length : 0;
+  var sentenceMatches = trimmed.match(/[^.!?]+[.!?]+/g);
+  var sentences = sentenceMatches ? sentenceMatches.length : (trimmed ? 1 : 0);
+
+  var foundVerb = null;
+  ACTION_VERBS.forEach(function (verb) {
+    if (!foundVerb && new RegExp("\\b" + verb + "\\b").test(lower)) foundVerb = verb;
+  });
+  var foundVague = VAGUE_WORDS.filter(function (word) {
+    return new RegExp("\\b" + word + "\\b").test(lower);
+  });
+
+  var definitions = [
+    { id: "action", label: "Clear action verb / task", points: 15,
+      passed: Boolean(foundVerb),
+      detail: foundVerb ? "Found the action verb \"" + foundVerb + "\"."
+        : "No clear action verb found. Start with a verb such as write, explain, summarize, or compare.",
+      suggestion: "Start with a clear action verb, such as \"Write\", \"Explain\", \"Summarize\", or \"Compare\"." },
+    { id: "context", label: "Enough context and length", points: 20,
+      passed: words >= 25,
+      detail: words >= 25
+        ? "The prompt has " + words + " words, which usually gives enough room for context."
+        : "The prompt has only " + words + " word" + (words === 1 ? "" : "s") + ". Prompts under 25 words rarely include enough context.",
+      suggestion: "Add context: explain the goal, the background, and what a useful result looks like (aim for at least 25 words)." },
+    { id: "audience", label: "Target audience stated", points: 10,
+      passed: /\b(audience|readers?|beginners?|students?|customers?|engineers?|developers?|managers?|children|teachers?|owners?|users?|professionals?|experts?|non-experts?)\b/.test(lower) || /\bfor\s+(a|an|the|my)\b/.test(lower),
+      detail: "Checked for words that name who will read or use the result.",
+      suggestion: "Name the target audience, for example \"for beginners\", \"for students\", or \"for busy managers\"." },
+    { id: "format", label: "Output format specified", points: 15,
+      passed: /\b(bullet|bullets|table|list|paragraph|paragraphs|markdown|json|csv|headings?|steps?|sections?|format|outline|checklist|code block)\b/.test(lower),
+      detail: "Checked for a requested structure such as bullet points, a table, headings, or steps.",
+      suggestion: "Specify the output format, for example \"use headings and bullet points\", \"as a table\", or \"in numbered steps\"." },
+    { id: "constraints", label: "Constraints (length, tone, or style)", points: 15,
+      passed: /\b(words?|characters?|sentences?|paragraphs?|tone|style|formal|informal|friendly|warm|professional|concise|brief|detailed|avoid|must|include|at most|at least|under|within|limit|jargon|simple language|plain language)\b/.test(lower),
+      detail: "Checked for length, tone, style, or include/avoid instructions.",
+      suggestion: "Add constraints: a target length, a tone (for example friendly or formal), and anything to include or avoid." },
+    { id: "examples", label: "Example provided", points: 10,
+      passed: /\b(example|e\.g\.|for instance|such as|sample)\b/.test(lower),
+      detail: "Checked for an example that shows the kind of result wanted.",
+      suggestion: "Add one short example, introduced with \"for example\" or \"such as\", to show what good output looks like." },
+    { id: "specificity", label: "Specific details (numbers or named items)", points: 10,
+      passed: /\d/.test(trimmed) || /"[^"]+"/.test(trimmed),
+      detail: "Checked for numbers or quoted, named details that make the request concrete.",
+      suggestion: "Add specific details, such as a number, a date, a quantity, or a named item in quotes." },
+    { id: "vague", label: "No vague filler words", points: 5,
+      passed: foundVague.length === 0,
+      detail: foundVague.length === 0 ? "No vague filler words found."
+        : "Found vague word" + (foundVague.length === 1 ? "" : "s") + ": " + foundVague.join(", ") + ". Replace them with concrete details.",
+      suggestion: "Replace vague words such as \"something\", \"good\", or \"interesting\" with concrete details." }
+  ];
+
+  var score = 0;
+  var passed = {};
+  definitions.forEach(function (check) {
+    if (check.passed) score += check.points;
+    passed[check.id] = check.passed;
+  });
+
+  return {
+    score: score,
+    grade: gradeFor(score),
+    checks: definitions,
+    suggestions: definitions.filter(function (c) { return !c.passed; })
+      .map(function (c) { return c.suggestion; }),
+    improvedPrompt: buildImprovedPrompt(trimmed, passed),
+    stats: { words: words, chars: trimmed.length, sentences: sentences }
+  };
+}
+
+function el(id) { return document.getElementById(id); }
+
+function render() {
+  var input = el("prompt").value;
+  var error = el("error");
+  if (!input.trim()) {
+    error.textContent = "Please enter a prompt first, then click Analyze.";
+    error.classList.remove("hidden");
+    return;
+  }
+  error.classList.add("hidden");
+  lastInput = input.trim();
+  lastResult = analyzePrompt(input);
+
+  el("score").textContent = lastResult.score + "/100";
+  el("grade").textContent = "Grade " + lastResult.grade;
+  el("stats").textContent = lastResult.stats.words + " words, " +
+    lastResult.stats.chars + " characters, " +
+    lastResult.stats.sentences + " sentence(s)";
+  el("bar-fill").style.width = lastResult.score + "%";
+  el("results").classList.remove("hidden");
+
+  var checksList = el("checks");
+  checksList.innerHTML = "";
+  lastResult.checks.forEach(function (check) {
+    var li = document.createElement("li");
+    li.className = check.passed ? "pass" : "fail";
+    var mark = document.createElement("span");
+    mark.className = "mark";
+    mark.textContent = check.passed ? "PASS" : "FAIL";
+    li.appendChild(mark);
+    li.appendChild(document.createTextNode(check.label));
+    var detail = document.createElement("div");
+    detail.className = "detail";
+    detail.textContent = check.detail;
+    li.appendChild(detail);
+    checksList.appendChild(li);
+  });
+  el("checks-card").classList.remove("hidden");
+
+  var suggestionsList = el("suggestions");
+  suggestionsList.innerHTML = "";
+  var items = lastResult.suggestions.length
+    ? lastResult.suggestions
+    : ["None. This prompt passes every rule-based check."];
+  items.forEach(function (text) {
+    var li = document.createElement("li");
+    li.textContent = text;
+    suggestionsList.appendChild(li);
+  });
+  el("suggestions-card").classList.remove("hidden");
+
+  el("improved").textContent = lastResult.improvedPrompt;
+  el("copy-status").textContent = "";
+  el("improved-card").classList.remove("hidden");
+}
+
+el("analyze").addEventListener("click", render);
+el("load-strong").addEventListener("click", function () {
+  el("prompt").value = STRONG;
+  render();
+});
+el("load-weak").addEventListener("click", function () {
+  el("prompt").value = WEAK;
+  render();
+});
+el("copy").addEventListener("click", function () {
+  if (!lastResult) return;
+  var done = function () { el("copy-status").textContent = "Copied to clipboard."; };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastResult.improvedPrompt).then(done, function () {
+      el("copy-status").textContent = "Copy failed in this browser. Select the text above and copy it manually.";
+    });
+  } else {
+    el("copy-status").textContent = "Clipboard is not available here. Select the text above and copy it manually.";
+  }
+});
+el("download").addEventListener("click", function () {
+  if (!lastResult) return;
+  var lines = [
+    "# Prompt Quality Report",
+    "",
+    "Rule-based check. No AI model was called; this report was generated locally in the browser.",
+    "",
+    "- Score: " + lastResult.score + "/100 (grade " + lastResult.grade + ")",
+    "- Stats: " + lastResult.stats.words + " words, " + lastResult.stats.chars +
+      " characters, " + lastResult.stats.sentences + " sentence(s)",
+    "",
+    "## Original prompt",
+    "",
+    lastInput,
+    "",
+    "## Checklist",
+    ""
+  ];
+  lastResult.checks.forEach(function (check) {
+    lines.push("- [" + (check.passed ? "x" : " ") + "] " + check.label + " - " + check.detail);
+  });
+  lines.push("", "## Suggestions", "");
+  if (lastResult.suggestions.length) {
+    lastResult.suggestions.forEach(function (s) { lines.push("- " + s); });
+  } else {
+    lines.push("- None. This prompt passes every rule-based check.");
+  }
+  lines.push("", "## Improved prompt", "", lastResult.improvedPrompt, "");
+  var blob = new Blob([lines.join("\n")], { type: "text/markdown" });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement("a");
+  link.href = url;
+  link.download = "prompt-quality-report.md";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+});
+
+// Show a result for the prefilled weak example right away.
+render();
+</script>
+</body>
+</html>
