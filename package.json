@@ -1,0 +1,1 @@
+{"description":"A rule-based prompt quality checker and improver that runs locally in the browser or Node.js. Not AI-powered.","license":"MIT","name":"prompt-quality-checker","scripts":{"test":"node --test"},"type":"module","version":"0.1.0"}
