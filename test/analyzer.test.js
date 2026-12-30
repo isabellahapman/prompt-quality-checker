@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzePrompt } from "../src/analyzer.js";
+import { analyzePrompt, PRESETS } from "../src/analyzer.js";
 
 const WEAK = "Write something good about dogs.";
 const STRONG =
@@ -69,5 +69,27 @@ test("score is always within 0-100", () => {
   for (const input of [WEAK, STRONG, "x", "Write ".repeat(200)]) {
     const { score } = analyzePrompt(input);
     assert.ok(score >= 0 && score <= 100, `score ${score} out of range`);
+  }
+});
+
+test("preset changes the improved prompt role and guidance", () => {
+  const result = analyzePrompt("Debug this function.", { preset: "coding" });
+  assert.equal(result.preset, "coding");
+  assert.match(result.improvedPrompt, /software engineer/);
+  assert.match(result.improvedPrompt, /edge cases/);
+});
+
+test("unknown preset falls back to general", () => {
+  const result = analyzePrompt("Write a summary.", { preset: "nope" });
+  assert.equal(result.preset, "general");
+  assert.match(result.improvedPrompt, /helpful assistant/);
+});
+
+test("every preset is usable and keeps the score in range", () => {
+  for (const name of Object.keys(PRESETS)) {
+    const result = analyzePrompt(STRONG, { preset: name });
+    assert.equal(result.preset, name);
+    assert.ok(result.score >= 0 && result.score <= 100);
+    assert.ok(result.improvedPrompt.includes(STRONG));
   }
 });
