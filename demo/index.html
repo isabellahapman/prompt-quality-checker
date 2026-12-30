@@ -94,6 +94,14 @@
   </header>
 
   <section class="card">
+    <label for="preset">Task preset</label>
+    <select id="preset" style="font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fcfcfe;margin-bottom:14px;">
+      <option value="general">General</option>
+      <option value="writing">Writing</option>
+      <option value="coding">Coding</option>
+      <option value="analysis">Analysis</option>
+      <option value="translation">Translation</option>
+    </select>
     <label for="prompt">Your prompt</label>
     <textarea id="prompt">Write something good about dogs.</textarea>
     <div class="row">
@@ -135,7 +143,6 @@
 
   <footer>
     <p>Transparent rules only: action verb, context, audience, format, constraints, examples, specificity, and vague words. No model is called and nothing is uploaded.</p>
-    <!-- GITHUB_REPO_URL: replace the placeholder link below with the real repository URL -->
     <p>Source code: <a href="https://github.com/isabellahapman/prompt-quality-checker">GitHub repository</a></p>
   </footer>
 </div>
@@ -149,6 +156,13 @@ var ACTION_VERBS = ["write","create","explain","summarize","summarise","analyze"
 var VAGUE_WORDS = ["something","stuff","thing","things","good","nice","interesting","somehow","whatever","anything","some","various","etc","great","amazing","awesome","cool"];
 var WEAK = "Write something good about dogs.";
 var STRONG = "Write a 300-word friendly blog post for beginner dog owners explaining how to teach a puppy 3 basic commands in 2 weeks. Use headings and a bullet list, keep a warm tone, avoid jargon, and include one example training session, such as a 10-minute morning practice.";
+var PRESETS = {
+  general: { role: "You are a helpful assistant.", guidance: "Follow the instructions below carefully and ask a clarifying question if key information is missing." },
+  writing: { role: "You are a skilled writing assistant.", guidance: "Match the requested tone and length, use clear structure, and avoid filler." },
+  coding: { role: "You are a careful software engineer.", guidance: "State assumptions, keep the solution minimal, handle edge cases, and include a brief test or usage example." },
+  analysis: { role: "You are a rigorous analyst.", guidance: "Separate facts from assumptions, show your reasoning steps, and flag uncertainty instead of guessing." },
+  translation: { role: "You are a professional translator.", guidance: "Preserve meaning, tone, and formatting; keep names and numbers unchanged unless instructed otherwise." }
+};
 var lastResult = null;
 var lastInput = "";
 
@@ -160,7 +174,8 @@ function gradeFor(score) {
   return "F";
 }
 
-function buildImprovedPrompt(original, passed) {
+function buildImprovedPrompt(original, passed, presetName) {
+  var preset = PRESETS[presetName] || PRESETS.general;
   var context = passed.context ? "Use the context already provided in the task below."
     : "[Add background: what is this for, and what should the assistant know before starting?]";
   var audience = passed.audience ? "Keep the target audience already specified in the task below."
@@ -172,7 +187,7 @@ function buildImprovedPrompt(original, passed) {
   var examples = passed.examples ? "Keep the example already provided in the task below."
     : "[Optional: add one short example of the kind of result you want.]";
   return [
-    "Role: You are a helpful assistant. Follow the instructions below carefully and ask a clarifying question if key information is missing.",
+    "Role: " + preset.role + " " + preset.guidance,
     "",
     "Context: " + context,
     "",
@@ -189,7 +204,7 @@ function buildImprovedPrompt(original, passed) {
   ].join("\n");
 }
 
-function analyzePrompt(text) {
+function analyzePrompt(text, presetName) {
   var trimmed = text.trim();
   var lower = trimmed.toLowerCase();
   var words = trimmed ? trimmed.split(/\s+/).length : 0;
@@ -256,7 +271,8 @@ function analyzePrompt(text) {
     checks: definitions,
     suggestions: definitions.filter(function (c) { return !c.passed; })
       .map(function (c) { return c.suggestion; }),
-    improvedPrompt: buildImprovedPrompt(trimmed, passed),
+    preset: PRESETS[presetName] ? presetName : "general",
+    improvedPrompt: buildImprovedPrompt(trimmed, passed, presetName),
     stats: { words: words, chars: trimmed.length, sentences: sentences }
   };
 }
@@ -273,7 +289,7 @@ function render() {
   }
   error.classList.add("hidden");
   lastInput = input.trim();
-  lastResult = analyzePrompt(input);
+  lastResult = analyzePrompt(input, el("preset").value);
 
   el("score").textContent = lastResult.score + "/100";
   el("grade").textContent = "Grade " + lastResult.grade;
@@ -319,6 +335,7 @@ function render() {
 }
 
 el("analyze").addEventListener("click", render);
+el("preset").addEventListener("change", render);
 el("load-strong").addEventListener("click", function () {
   el("prompt").value = STRONG;
   render();
@@ -345,7 +362,7 @@ el("download").addEventListener("click", function () {
     "",
     "Rule-based check. No AI model was called; this report was generated locally in the browser.",
     "",
-    "- Score: " + lastResult.score + "/100 (grade " + lastResult.grade + ")",
+    "- Score: " + lastResult.score + "/100 (grade " + lastResult.grade + ", preset: " + lastResult.preset + ")",
     "- Stats: " + lastResult.stats.words + " words, " + lastResult.stats.chars +
       " characters, " + lastResult.stats.sentences + " sentence(s)",
     "",
