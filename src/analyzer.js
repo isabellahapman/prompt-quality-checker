@@ -29,6 +29,38 @@ function countSentences(text) {
   return text.trim() ? 1 : 0;
 }
 
+export const PRESETS = {
+  general: {
+    label: "General",
+    role: "You are a helpful assistant.",
+    guidance: "Follow the instructions below carefully and ask a clarifying question if key information is missing.",
+  },
+  writing: {
+    label: "Writing",
+    role: "You are a skilled writing assistant.",
+    guidance: "Match the requested tone and length, use clear structure, and avoid filler.",
+  },
+  coding: {
+    label: "Coding",
+    role: "You are a careful software engineer.",
+    guidance: "State assumptions, keep the solution minimal, handle edge cases, and include a brief test or usage example.",
+  },
+  analysis: {
+    label: "Analysis",
+    role: "You are a rigorous analyst.",
+    guidance: "Separate facts from assumptions, show your reasoning steps, and flag uncertainty instead of guessing.",
+  },
+  translation: {
+    label: "Translation",
+    role: "You are a professional translator.",
+    guidance: "Preserve meaning, tone, and formatting; keep names and numbers unchanged unless instructed otherwise.",
+  },
+};
+
+function normalizePreset(name) {
+  return Object.prototype.hasOwnProperty.call(PRESETS, name) ? name : "general";
+}
+
 function gradeFor(score) {
   if (score >= 90) return "A";
   if (score >= 75) return "B";
@@ -37,7 +69,8 @@ function gradeFor(score) {
   return "F";
 }
 
-function buildImprovedPrompt(original, passed) {
+function buildImprovedPrompt(original, passed, presetName = "general") {
+  const preset = PRESETS[normalizePreset(presetName)];
   const task = original.trim() || "[Describe the task you want completed.]";
   const context = passed.context
     ? "Use the context already provided in the task below."
@@ -56,7 +89,7 @@ function buildImprovedPrompt(original, passed) {
     : "[Optional: add one short example of the kind of result you want.]";
 
   return [
-    "Role: You are a helpful assistant. Follow the instructions below carefully and ask a clarifying question if key information is missing.",
+    `Role: ${preset.role} ${preset.guidance}`,
     "",
     `Context: ${context}`,
     "",
@@ -77,14 +110,14 @@ function buildImprovedPrompt(original, passed) {
  * Analyze a prompt with transparent rules.
  *
  * @param {string} text - The prompt to check.
- * @param {object} [options] - Reserved for future options; currently unused.
+ * @param {object} [options] - Options; `options.preset` is one of general, writing, coding, analysis, translation.
  * @returns {{score:number, grade:string,
  *   checks:Array<{id:string,label:string,passed:boolean,detail:string}>,
  *   suggestions:string[], improvedPrompt:string,
  *   stats:{words:number,chars:number,sentences:number}}}
  */
 export function analyzePrompt(text, options = {}) {
-  void options;
+  const preset = normalizePreset(options && options.preset);
   const input = typeof text === "string" ? text : "";
   const trimmed = input.trim();
   const lower = trimmed.toLowerCase();
@@ -117,7 +150,8 @@ export function analyzePrompt(text, options = {}) {
         detail: "No prompt text was provided.",
       })),
       suggestions: ["Write a prompt first, then run the checker again."],
-      improvedPrompt: buildImprovedPrompt("", passed),
+      preset,
+      improvedPrompt: buildImprovedPrompt("", passed, preset),
       stats,
     };
   }
@@ -245,7 +279,8 @@ export function analyzePrompt(text, options = {}) {
     suggestions: definitions
       .filter((check) => !check.passed)
       .map((check) => check.suggestion),
-    improvedPrompt: buildImprovedPrompt(trimmed, passed),
+    preset,
+    improvedPrompt: buildImprovedPrompt(trimmed, passed, preset),
     stats,
   };
 }
