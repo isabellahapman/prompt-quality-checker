@@ -3,18 +3,28 @@
 // Usage:
 //   node cli.js "prompt text"
 //   node cli.js --file examples/weak-prompt.txt
+//   node cli.js --preset coding "Debug this function"
 
 import { readFileSync } from "node:fs";
-import { analyzePrompt } from "./src/analyzer.js";
+import { analyzePrompt, PRESETS } from "./src/analyzer.js";
 
 function fail(message) {
   console.error(`Error: ${message}`);
-  console.error('Usage: node cli.js "prompt text"');
+  console.error('Usage: node cli.js [--preset general|writing|coding|analysis|translation] "prompt text"');
   console.error("       node cli.js --file examples/weak-prompt.txt");
   process.exit(1);
 }
 
 const args = process.argv.slice(2);
+let preset = "general";
+const presetIndex = args.indexOf("--preset");
+if (presetIndex !== -1) {
+  preset = args[presetIndex + 1];
+  if (!preset || !Object.prototype.hasOwnProperty.call(PRESETS, preset)) {
+    fail(`unknown preset "${preset ?? ""}". Choose general, writing, coding, analysis, or translation.`);
+  }
+  args.splice(presetIndex, 2);
+}
 let text = "";
 
 if (args.length === 0) {
@@ -27,7 +37,7 @@ if (args.length === 0) {
     fail(`could not read file "${args[1]}": ${error.message}`);
   }
 } else if (args[0] === "--help" || args[0] === "-h") {
-  console.log('Usage: node cli.js "prompt text"');
+  console.log('Usage: node cli.js [--preset general|writing|coding|analysis|translation] "prompt text"');
   console.log("       node cli.js --file examples/weak-prompt.txt");
   process.exit(0);
 } else {
@@ -38,11 +48,11 @@ if (!text.trim()) {
   fail("the prompt is empty. Provide some prompt text to analyze.");
 }
 
-const result = analyzePrompt(text);
+const result = analyzePrompt(text, { preset });
 
 console.log("Prompt Quality Checker (rule-based, runs locally)");
 console.log("==================================================");
-console.log(`Score: ${result.score}/100 (grade ${result.grade})`);
+console.log(`Score: ${result.score}/100 (grade ${result.grade}, preset: ${result.preset})`);
 console.log(
   `Stats: ${result.stats.words} words, ${result.stats.chars} characters, ${result.stats.sentences} sentence(s)`,
 );

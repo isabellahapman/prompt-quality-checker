@@ -4,9 +4,7 @@ A small, honest tool that checks how clear and complete a prompt is before you s
 
 **Honest positioning:** this tool is **rule-based, not AI-powered**. It does not call any language model, does not use an API, and does not judge meaning. It applies transparent keyword and structure rules (listed below) and runs entirely locally, in your browser or in Node.js. Your prompt never leaves your device.
 
-<!-- HUGGINGFACE_DEMO_URL: replace the placeholder link below with the real Hugging Face Space URL -->
 - Live demo: [Hugging Face Space](https://huggingface.co/spaces/isabellahapman/prompt-quality-checker)
-<!-- GITHUB_REPO_URL: replace the placeholder link below with the real repository URL -->
 - Source code: [GitHub repository](https://github.com/isabellahapman/prompt-quality-checker)
 
 ## Quick start
@@ -21,6 +19,7 @@ Open `demo/index.html` in any modern browser, or use the live demo above. It is 
 node cli.js "Write something good about dogs."
 node cli.js --file examples/weak-prompt.txt
 node cli.js --file examples/strong-prompt.txt
+node cli.js --preset coding "Debug this function and explain the fix."
 ```
 
 Run the tests:
@@ -67,6 +66,15 @@ Checks:
 The improved prompt keeps your original request as the task and adds clearly marked placeholder sections for the missing context, audience, constraints, output format, and example, without inventing any facts for you.
 
 For comparison, `examples/strong-prompt.txt` scores **100/100 (grade A)** and passes all eight checks.
+
+## Task presets (v0.2)
+
+Pick a preset in the browser demo, or pass `--preset` on the command line:
+`general`, `writing`, `coding`, `analysis`, or `translation`. A preset does
+not change the score; it tailors the role and guidance lines in the improved
+prompt (for example, the coding preset asks for assumptions, edge cases, and
+a brief test, while the translation preset asks to preserve tone and
+formatting). Unknown preset names fall back to `general`.
 
 ## How scoring works
 
